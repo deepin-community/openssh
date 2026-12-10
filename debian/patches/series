@@ -66,3 +66,4 @@ CVE-2026-106582.patch
 CVE-2026-106585.patch
 CVE-2026-106583.patch
 CVE-2026-123158.patch
+add-sm-support-sshd-auth.patch
