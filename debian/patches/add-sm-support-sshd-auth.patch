@@ -1,0 +1,55 @@
+From 10700b19a6e7d6187475d23b3530fcd2bdb33ecf Mon Sep 17 00:00:00 2001
+From: houshuo <houshuo@uniontech.com>
+Date: Thu, 10 Dec 2026 20:12:27 +0800
+Subject: fix: sshd server does not support SM
+
+Add SM2 server-side registration for sshd-auth in OpenSSH 10.0. OpenSSH 10.0
+split the initial key exchange and user authentication from sshd-session.c into
+the new sshd-auth.c. The existing add-sm-support.patch was written against the
+9.9 layout and does not register sm2-sm3, advertise SM2 host keys/certificates,
+or handle the pre-auth SM2 host certificate retrieval in that file, causing the
+server's initial handshake to fail. This patch adds the server-side KEX
+registration, host key/certificate advertisement, and certificate retrieval
+branches to sshd-auth.c.
+
+Origin: N/A
+Last-Update: 2026-12-10
+
+Patch-Name: add-sm-support-sshd-auth.patch
+---
+diff --git a/sshd-auth.c b/sshd-auth.c
+index 371a4b7..2f6231e 100644
+--- a/sshd-auth.c
++++ b/sshd-auth.c
+@@ -251,6 +251,7 @@ list_hostkey_types(void)
+ 			append_hostkey_type(b, "rsa-sha2-256");
+ 			/* FALLTHROUGH */
+ 		case KEY_DSA:
++		case KEY_SM2:
+ 		case KEY_ECDSA:
+ 		case KEY_ED25519:
+ 		case KEY_ECDSA_SK:
+@@ -272,6 +273,7 @@ list_hostkey_types(void)
+ 			    "rsa-sha2-256-cert-v01@openssh.com");
+ 			/* FALLTHROUGH */
+ 		case KEY_DSA_CERT:
++		case KEY_SM2_CERT:
+ 		case KEY_ECDSA_CERT:
+ 		case KEY_ED25519_CERT:
+ 		case KEY_ECDSA_SK_CERT:
+@@ -298,6 +300,7 @@ get_hostkey_public_by_type(int type, int nid, struct ssh *ssh)
+ 		switch (type) {
+ 		case KEY_RSA_CERT:
+ 		case KEY_DSA_CERT:
++		case KEY_SM2_CERT:
+ 		case KEY_ECDSA_CERT:
+ 		case KEY_ED25519_CERT:
+ 		case KEY_ECDSA_SK_CERT:
+@@ -900,6 +903,7 @@ do_ssh2_kex(struct ssh *ssh)
+ 	kex->kex[KEX_DH_GEX_SHA256] = kexgex_server;
+ # ifdef OPENSSL_HAS_ECC
+ 	kex->kex[KEX_ECDH_SHA2] = kex_gen_server;
++	kex->kex[KEX_SM2_SM3] = kex_gen_server;
+ # endif /* OPENSSL_HAS_ECC */
+ # ifdef GSSAPI
+ 	if (options.gss_keyex) {
